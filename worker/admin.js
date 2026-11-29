@@ -28,11 +28,15 @@ export async function admin(request, env, path, ctx) {
 
 async function bookings(request, env) {
   const scope = new URL(request.url).searchParams.get('scope') === 'all' ? 'all' : 'upcoming';
-  const sql = scope === 'all'
-    ? 'SELECT * FROM bookings ORDER BY date DESC, time DESC LIMIT 500'
-    : "SELECT * FROM bookings WHERE status = 'booked' AND date >= ?1 ORDER BY date, time LIMIT 500";
+  const { lp } = pageScope(request);
+  const where = [];
+  const binds = [];
+  if (scope !== 'all') { where.push("status = 'booked' AND date >= ?" + (binds.length + 1)); binds.push(dubaiToday()); }
+  if (lp) { where.push('source = ?' + (binds.length + 1)); binds.push(lp.key); }
+  const sql = 'SELECT * FROM bookings' + (where.length ? ' WHERE ' + where.join(' AND ') : '') +
+    (scope === 'all' ? ' ORDER BY date DESC, time DESC' : ' ORDER BY date, time') + ' LIMIT 500';
   const stmt = env.DB.prepare(sql);
-  const { results } = await (scope === 'all' ? stmt : stmt.bind(dubaiToday())).all();
+  const { results } = await (binds.length ? stmt.bind(...binds) : stmt).all();
   results.forEach((r) => { delete r.ip_hash; });
   return json({ ok: true, scope, count: results.length, bookings: results });
 }
@@ -81,6 +85,7 @@ function config(env) {
   const site = env.SITE_URL || 'https://nuevoautomations.com';
   return json({
     ok: true,
+    landing_pages: LANDING_PAGES,
     calendar_url: env.CALENDAR_KEY ? site + '/api/calendar.ics?key=' + encodeURIComponent(env.CALENDAR_KEY) : null,
     integrations: {
       meta_capi: Boolean(env.META_CAPI_TOKEN && env.META_PIXEL_ID),
@@ -92,6 +97,30 @@ function config(env) {
       calendly: Boolean(env.CALENDLY_TOKEN && env.CALENDLY_SIGNING_KEY)
     }
   });
+}
+
+// Landing pages that carry the qualifying form. The key is the form's
+// data-source (stored as leads.page and bookings.source); the dashboard
+// shows one tab per entry. Add a line here when a new landing page goes live.
+const LANDING_PAGES = [
+  { key: 'ecommerce-landing', label: 'E-commerce brands', path: '/ecommerce-brands/' },
+  { key: 'wellness-landing', label: 'Wellness brands', path: '/wellness-brands/' },
+  { key: 'wellness-vsl', label: 'Wellness video (VSL)', path: '/wellness-brands/vsl/' },
+  { key: 'meta-landing', label: 'Consultation', path: '/consultation/' },
+  { key: 'site', label: 'Book page', path: '/book/' }
+];
+// ?page=<key> -> SQL fragments that narrow every query to that page.
+// Bind order after ?1 (since): ?2 = path, ?3 = path without the slash, ?4 = key.
+function pageScope(request) {
+  const key = new URL(request.url).searchParams.get('page');
+  const lp = LANDING_PAGES.find((p) => p.key === key);
+  if (!lp) return { lp: null, path: '1', visitor: '1', binds: [] };
+  return {
+    lp,
+    path: 'path IN (?2, ?3)',
+    visitor: "visitor IN (SELECT visitor FROM events WHERE ts >= ?1 AND type = 'pageview' AND path IN (?2, ?3))",
+    binds: [lp.path, lp.path.slice(0, -1), lp.key]
+  };
 }
 
 function rate(n, d) { return d ? Math.round((n / d) * 10000) / 100 : 0; } // percent, 2dp
@@ -126,29 +155,34 @@ async function stats(request, env) {
   const firstDay = addDays(today, -(days - 1));
   const since = slotInstant(firstDay, '00:00').toISOString(); // start of that Dubai day, in UTC
   const DUBAI_DAY = "substr(datetime(ts, '+4 hours'), 1, 10)";
+  // On a landing-page tab: page views and booking-section views on that page,
+  // clicks and top pages from the visitors who saw it, bookings made from its form.
+  const ps = pageScope(request);
+  const P = ps.path, V = ps.visitor;
+  const ev = (sql) => env.DB.prepare(sql).bind(since, ...ps.binds.slice(0, 2));
 
   const [totals, perVisitor, byDayEv, topPages, bks] = await env.DB.batch([
-    env.DB.prepare(
-      "SELECT SUM(type = 'pageview') AS pageviews, COUNT(DISTINCT CASE WHEN type = 'pageview' THEN visitor END) AS visitors, " +
-      "SUM(type = 'book_view') AS book_page_views, SUM(type = 'book_start') AS book_starts, SUM(type = 'cta') AS cta_clicks " +
-      'FROM events WHERE ts >= ?1'
-    ).bind(since),
-    env.DB.prepare(
+    ev(
+      "SELECT SUM(type = 'pageview' AND " + P + ") AS pageviews, COUNT(DISTINCT CASE WHEN type = 'pageview' AND " + P + " THEN visitor END) AS visitors, " +
+      "SUM(type = 'book_view' AND " + P + ") AS book_page_views, SUM(type = 'book_start') AS book_starts, SUM(type = 'cta') AS cta_clicks " +
+      'FROM events WHERE ts >= ?1 AND ' + V
+    ),
+    ev(
       "SELECT visitor, MAX(utm_source) AS us, MAX(utm_campaign) AS uc, MAX(ref_host) AS rh FROM events " +
-      "WHERE ts >= ?1 AND type = 'pageview' GROUP BY visitor"
-    ).bind(since),
-    env.DB.prepare(
+      "WHERE ts >= ?1 AND type = 'pageview' AND " + P + ' GROUP BY visitor'
+    ),
+    ev(
       'SELECT ' + DUBAI_DAY + " AS day, SUM(type = 'pageview') AS pageviews, " +
       "COUNT(DISTINCT CASE WHEN type = 'pageview' THEN visitor END) AS visitors, SUM(type = 'book_view') AS book_views " +
-      'FROM events WHERE ts >= ?1 GROUP BY day ORDER BY day'
-    ).bind(since),
-    env.DB.prepare(
+      'FROM events WHERE ts >= ?1 AND ' + P + ' GROUP BY day ORDER BY day'
+    ),
+    ev(
       "SELECT path, COUNT(*) AS views, COUNT(DISTINCT visitor) AS visitors FROM events " +
-      "WHERE ts >= ?1 AND type = 'pageview' GROUP BY path ORDER BY views DESC LIMIT 15"
-    ).bind(since),
-    env.DB.prepare(
-      'SELECT id, created_at, status, source, utm_source, utm_campaign, referrer FROM bookings WHERE created_at >= ?1'
-    ).bind(since)
+      "WHERE ts >= ?1 AND type = 'pageview' AND " + V + ' GROUP BY path ORDER BY views DESC LIMIT 15'
+    ),
+    ps.lp
+      ? env.DB.prepare('SELECT id, created_at, status, source, utm_source, utm_campaign, referrer FROM bookings WHERE created_at >= ?1 AND source = ?2').bind(since, ps.lp.key)
+      : env.DB.prepare('SELECT id, created_at, status, source, utm_source, utm_campaign, referrer FROM bookings WHERE created_at >= ?1').bind(since)
   ]);
 
   const t = (totals.results && totals.results[0]) || {};
@@ -190,6 +224,7 @@ async function stats(request, env) {
     ok: true,
     days,
     since,
+    page: ps.lp ? ps.lp.key : null,
     pageviews: t.pageviews || 0,
     visitors,
     book_page_views: bookViews,
@@ -214,22 +249,24 @@ async function leads(request, env) {
   const days = Math.min(Math.max(parseInt(new URL(request.url).searchParams.get('days'), 10) || 30, 1), 365);
   const since = slotInstant(addDays(dubaiToday(), -(days - 1)), '00:00').toISOString();
 
+  const ps = pageScope(request);
+  const P = ps.path;
   const [ev, perVisitor, rows] = await env.DB.batch([
     env.DB.prepare(
       "SELECT COUNT(DISTINCT CASE WHEN type = 'pageview' THEN visitor END) AS visitors, " +
-      "COUNT(DISTINCT CASE WHEN type = 'book_view' THEN visitor END) AS book_viewers FROM events WHERE ts >= ?1"
-    ).bind(since),
+      "COUNT(DISTINCT CASE WHEN type = 'book_view' THEN visitor END) AS book_viewers FROM events WHERE ts >= ?1 AND " + P
+    ).bind(since, ...ps.binds.slice(0, 2)),
     env.DB.prepare(
       "SELECT MAX(utm_source) AS us, MAX(utm_campaign) AS uc, MAX(ref_host) AS rh FROM events " +
-      "WHERE ts >= ?1 AND type = 'pageview' GROUP BY visitor"
-    ).bind(since),
+      "WHERE ts >= ?1 AND type = 'pageview' AND " + P + ' GROUP BY visitor'
+    ).bind(since, ...ps.binds.slice(0, 2)),
     env.DB.prepare(
       'SELECT l.id, l.created_at, l.updated_at, l.page, l.status, l.step, l.q1, l.q2, l.q3, l.q4, l.declined_at_q, ' +
       'l.name, l.company, l.booked_at, l.won_at, l.won_value, l.utm_source, l.utm_medium, l.utm_campaign, l.utm_content, l.landing, l.referrer, ' +
       'b.date AS booking_date, b.time AS booking_time, b.status AS booking_status, b.email AS email, COALESCE(l.phone, b.phone) AS phone ' +
       'FROM leads l LEFT JOIN bookings b ON b.calendly_invitee_uri = l.invitee_uri ' +
-      'WHERE l.created_at >= ?1 ORDER BY l.created_at DESC LIMIT 2000'
-    ).bind(since)
+      'WHERE l.created_at >= ?1' + (ps.lp ? ' AND l.page = ?2' : '') + ' ORDER BY l.created_at DESC LIMIT 2000'
+    ).bind(since, ...(ps.lp ? [ps.lp.key] : []))
   ]);
   const e = (ev.results && ev.results[0]) || {};
   const list = rows.results || [];

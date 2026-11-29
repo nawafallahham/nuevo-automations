@@ -76,6 +76,12 @@
     .adm-tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; max-width: 100%; }
     .adm-tools .adm-seg { max-width: 100%; overflow-x: auto; }
     .adm-tools .adm-seg button { white-space: nowrap; }
+    .adm-tabs { display: flex; gap: 4px; overflow-x: auto; border-bottom: 1px solid var(--line-strong); margin: -8px 0 24px; }
+    .adm-tabs button { flex: none; border: 0; border-bottom: 3px solid transparent; background: none; padding: 10px 14px; font: inherit; font-size: .9rem; font-weight: 600; color: var(--ink-muted); cursor: pointer; white-space: nowrap; }
+    .adm-tabs button:hover { color: var(--ink); }
+    .adm-tabs button.is-on { color: var(--brand); border-bottom-color: var(--brand); }
+    .adm-pagebar { margin: -12px 0 20px; font-size: .86rem; color: var(--ink-muted); }
+    .adm-pagebar a { color: var(--brand); font-weight: 600; }
     .adm-search { padding: 6px 12px; border: 1px solid var(--line-strong); border-radius: 999px; font: inherit; font-size: .84rem; min-width: 200px; }
     .adm .tag.st-booked { background: #e8f7ee; color: #17703a; }
     .adm .tag.st-details, .adm .tag.st-qualified { background: #eef3ff; color: #2b4fb3; }
@@ -115,6 +121,9 @@
         </div>
       </header>
 
+      <nav class="adm-tabs" id="tabs" role="tablist" aria-label="Landing page"><button type="button" role="tab" data-page="" class="is-on">All pages</button></nav>
+      <p class="adm-pagebar" id="pagebar" hidden></p>
+
       <div class="adm-kpis" id="kpis"></div>
 
       <section class="adm-card">
@@ -132,7 +141,7 @@
         <p class="adm-note">% of started = share of everyone who answered at least one question. Step = share of the row above it. Visitors and "saw the booking section" are counted per day (anonymous id), so they're approximate.</p>
       </section>
 
-      <section class="adm-card">
+      <section class="adm-card" id="vsl-card">
         <h2>Video page (VSL) <span class="adm-note" id="vsl-note" style="margin:0"></span></h2>
         <div class="adm-funnel" id="vsl-funnel"></div>
         <h3 class="adm-sub">Retention per video cut</h3>
@@ -247,7 +256,9 @@
     'use strict';
 
     var STORE = 'nuevo-admin-key';
-    var state = { days: 30, scope: 'upcoming' };
+    var state = { days: 30, scope: 'upcoming', page: (location.hash.match(/^#page=([\w-]+)$/) || [])[1] || '' };
+    var pageList = [];
+    function pq() { return state.page ? '&page=' + encodeURIComponent(state.page) : ''; }
     var $ = function (id) { return document.getElementById(id); };
 
     function getKey() { try { return sessionStorage.getItem(STORE) || ''; } catch (e) { return ''; } }
@@ -495,7 +506,7 @@
 
     // --- leads & funnel --------------------------------------------
     var QNAMES = ['Role', 'Orders a week', 'Average order value', 'Meta ads today'];
-    var PAGES = { 'wellness-landing': '/wellness-brands/', 'wellness-vsl': '/wellness-brands/vsl/', 'meta-landing': '/consultation/', site: '/book/' };
+    var PAGES = { 'ecommerce-landing': '/ecommerce-brands/', 'wellness-landing': '/wellness-brands/', 'wellness-vsl': '/wellness-brands/vsl/', 'meta-landing': '/consultation/', site: '/book/' };
     var STATUS = { started: 'dropped off', declined: 'declined', qualified: 'qualified, no name', details: 'qualified', booked: 'booked' };
     var leadsData = { leads: [] };
     var leadFilter = 'all';
@@ -635,12 +646,12 @@
           l.booking_date, l.booking_time, l.booking_status, l.email, l.phone, l.utm_source, l.utm_medium, l.utm_campaign, l.utm_content,
           PAGES[l.page] || l.page, l.landing, l.referrer].map(csvCell).join(',');
       }));
-      var a = el('a', { href: URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' })), download: 'nuevo-leads-' + state.days + 'd.csv' });
+      var a = el('a', { href: URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' })), download: 'nuevo-leads-' + (state.page || 'all') + '-' + state.days + 'd.csv' });
       document.body.appendChild(a); a.click(); a.remove();
     });
     $('lead-search').addEventListener('input', renderLeads);
     function loadLeads() {
-      return api('/api/admin/leads?days=' + state.days).then(function (j) {
+      return api('/api/admin/leads?days=' + state.days + pq()).then(function (j) {
         leadsData = j;
         $('funnel-note').textContent = '· last ' + j.days + ' days';
         $('channel-note').textContent = '· last ' + j.days + ' days';
@@ -686,15 +697,54 @@
 
     // --- loading ---------------------------------------------------
     function loadBookings() {
-      return api('/api/admin/bookings?scope=' + state.scope).then(function (j) { renderBookings(j.bookings); });
+      return api('/api/admin/bookings?scope=' + state.scope + pq()).then(function (j) { renderBookings(j.bookings); });
     }
     function loadStats() {
-      return api('/api/admin/stats?days=' + state.days).then(function (s) {
+      return api('/api/admin/stats?days=' + state.days + pq()).then(function (s) {
         renderKpis(s); renderSources(s.by_source, s.note); renderPages(s.top_pages); renderChart(s.by_day);
       });
     }
+    // --- landing-page tabs ----------------------------------------
+    // One tab per landing page (list from /api/admin/config). A tab narrows
+    // the numbers, funnel, leads and bookings to that page's form.
+    function renderTabs() {
+      var nav = $('tabs');
+      nav.innerHTML = '';
+      [{ key: '', label: 'All pages' }].concat(pageList).forEach(function (p) {
+        var b = el('button', { type: 'button', className: p.key === state.page ? 'is-on' : '' }, p.label);
+        b.setAttribute('role', 'tab');
+        b.setAttribute('aria-selected', String(p.key === state.page));
+        b.setAttribute('data-page', p.key);
+        nav.appendChild(b);
+      });
+      var lp = pageList.filter(function (p) { return p.key === state.page; })[0];
+      var bar = $('pagebar');
+      bar.hidden = !lp;
+      bar.innerHTML = '';
+      if (lp) bar.appendChild(el('span', null, ['Showing only ', el('a', { href: lp.path, target: '_blank', rel: 'noopener' }, lp.path),
+        '. Visitors and booking-section views are on this page; clicks and top pages are from visitors who saw it; leads and bookings came through its form.']));
+      $('vsl-card').hidden = !!state.page && state.page !== 'wellness-vsl';
+    }
+    $('tabs').addEventListener('click', function (e) {
+      var b = e.target.closest('button');
+      if (!b || b.getAttribute('data-page') === state.page) return;
+      state.page = b.getAttribute('data-page');
+      try { history.replaceState(null, '', state.page ? '#page=' + state.page : location.pathname); } catch (err) {}
+      renderTabs();
+      Promise.all([loadStats(), loadLeads(), loadBookings()]).catch(function () {});
+    });
+    function loadConfig() {
+      return api('/api/admin/config').then(function (c) {
+        pageList = c.landing_pages || [];
+        if (state.page && !pageList.some(function (p) { return p.key === state.page; })) state.page = '';
+        renderTabs();
+        renderConfig(c);
+      });
+    }
     function loadAll() {
-      return Promise.all([api('/api/admin/config').then(renderConfig), loadBookings(), loadStats(), loadLeads(), loadVsl(), loadCalendly()]);
+      return loadConfig().then(function () {
+        return Promise.all([loadBookings(), loadStats(), loadLeads(), loadVsl(), loadCalendly()]);
+      });
     }
 
     function start() {
