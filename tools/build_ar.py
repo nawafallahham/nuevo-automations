@@ -66,7 +66,7 @@ FOOTER = """  <footer class="footer closing footer--dark ground-inverse g2m" id=
       <div class="closing__links">
         <div class="grid">
           <div class="span-4 stack-4">
-            <p class="footer__lede">إعلانات Meta وGoogle تجلب المشترين إلى واتساب، وM2S، مساعد المبيعات بالذكاء الاصطناعي الذي يُتمّ البيع داخل المحادثة.</p>
+            <p class="footer__lede">إعلانات Meta تجلب المشترين إلى واتساب، وإعلانات بحث Google تجلبهم إلى متجرك، وM2S، مساعد المبيعات بالذكاء الاصطناعي الذي يُتمّ البيع داخل المحادثة.</p>
             <p class="t-small"><span translate="no">Nuevo Automations FZE LLC</span><br>مركز الأعمال، المنطقة الحرة لمدينة الشارقة للنشر<br>الشارقة، الإمارات · رقم الرخصة 4431808.01</p>
           </div>
           <div class="span-2 footer__col"><h3>بالعربية</h3><ul><li><a href="/ar/">الصفحة الرئيسية</a></li><li><a href="/ar/whatsapp-automation-uae/">أتمتة واتساب للأعمال</a></li><li><a href="/ar/guides/whatsapp-green-tick-uae/">توثيق واتساب للأعمال</a></li><li><a href="/ar/guides/bulk-whatsapp-messages-uae/">رسائل واتساب جماعية</a></li><li><a href="/ar/guides/whatsapp-business-api-pricing-uae/">أسعار واتساب API</a></li><li><a href="/ar/guides/whatsapp-business-app-vs-api/">واتساب للأعمال أم API</a></li><li><a href="/ar/guides/whatsapp-marketing-rules-uae/">قواعد التسويق عبر واتساب</a></li><li><a href="/ar/guides/whatsapp-payment-links-uae/">الدفع عبر واتساب</a></li><li><a href="/ar/guides/sell-supplements-online-uae/">بيع المكملات أونلاين</a></li><li><a href="/ar/guides/click-to-whatsapp-ads/">إعلانات النقر إلى واتساب</a></li><li><a href="/ar/guides/whatsapp-abandoned-cart-recovery/">السلات المتروكة</a></li><li><a href="/ar/guides/">كل الأدلة</a></li></ul></div>
@@ -178,12 +178,12 @@ HOME_FAQ = [
     ("هل تضمنون النتائج؟", "لا. نضمن أن كل محادثة تحصل على رد خلال ثوانٍ وأن كل مشترٍ صامت يحصل على متابعة، ويُظهر التقرير الشهري ما الذي عاد من مبيعات."),
 ]
 HOME_TITLE = "مبيعات واتساب بالذكاء الاصطناعي لعلامات المكملات | Nuevo"
-HOME_DESC = "ندير إعلانات Meta وGoogle إلى واتساب لعلامات العافية والمكملات في الإمارات، ويرد M2S خلال ثوانٍ ويُتمّ البيع ويتابع. احجز تدقيقاً مجانياً لمدة 30 دقيقة."
+HOME_DESC = "ندير إعلانات Meta إلى واتساب وإعلانات بحث Google لعلامات العافية والمكملات في الإمارات، ويرد M2S خلال ثوانٍ ويُتمّ البيع ويتابع. احجز تدقيقاً مجانياً لمدة 30 دقيقة."
 home_main = f"""    <section class="page-head" aria-labelledby="page-h">
       <div class="wrap">
         <div class="hero-text">
         <h1 id="page-h">إعلانات تفتح محادثة واتساب، وذكاء اصطناعي يُتمّ البيع فيها</h1>
-        <p class="t-lead">Nuevo Automations وكالة تسويق في الإمارات لعلامات العافية والمكملات الغذائية. ندير إعلانات Instagram وFacebook وGoogle التي ترسل المشترين إلى واتساب، ويرد مساعدنا M2S على كل محادثة خلال ثوانٍ بالعربية أو الإنجليزية، ويُتمّ البيع، ويتابع من لم يدفع.</p>
+        <p class="t-lead">Nuevo Automations وكالة تسويق في الإمارات لعلامات العافية والمكملات الغذائية. ندير إعلانات Instagram وFacebook التي ترسل المشترين إلى واتساب، وإعلانات بحث Google التي ترسلهم إلى متجرك، ويرد مساعدنا M2S على كل محادثة خلال ثوانٍ بالعربية أو الإنجليزية، ويُتمّ البيع، ويتابع من لم يدفع.</p>
 {cta('ar-hero')}
         </div>
       </div>
@@ -202,7 +202,7 @@ home_main = f"""    <section class="page-head" aria-labelledby="page-h">
           <p>الإعلان والمحادثة والمتابعة يديرها فريق واحد، لذلك نقيس شيئاً واحداً: أي إعلان جلب البيع.</p>
         </div>
         <ol class="rows span-6 start-7" aria-label="خطوات M2S">
-          <li><span class="rows__name">1. الإعلان يفتح محادثة</span><p>إعلانات على Instagram وFacebook وGoogle، زرّها يفتح واتساب مباشرة بدل صفحة هبوط.</p></li>
+          <li><span class="rows__name">1. الإعلان يفتح محادثة</span><p>إعلانات على Instagram وFacebook زرّها يفتح واتساب مباشرة بدل صفحة هبوط، وإعلانات بحث Google تصل بمن يبحث عن منتجاتك إلى متجرك.</p></li>
           <li><span class="rows__name">2. المساعد يرد ويبيع</span><p>يجيب عن الأسئلة خلال ثوانٍ، يقترح الباقة المناسبة، ويرسل رابط الدفع أو يؤكد الدفع عند الاستلام.</p></li>
           <li><span class="rows__name">3. المتابعة تستعيد ما ضاع</span><p>رسائل متابعة للسلال المتروكة وروابط الدفع غير المدفوعة والعملاء الصامتين، مع ساعات هادئة واحترام طلبات إيقاف الرسائل.</p></li>
         </ol>
@@ -362,7 +362,7 @@ def guide_main(crumb, h1, lead, answer, body, faqs, faq_h, lead_key):
       <div class="wrap grid">
         <div class="span-5 stack-4">
         <h2 id="cta-h">تريد أن نتولى ذلك لعلامتك؟</h2>
-        <p>ندير إعلانات Meta وGoogle إلى واتساب لعلامات العافية والمكملات في الإمارات، ويُتمّ M2S البيع داخل المحادثة. الخطوة الأولى تدقيق مجاني لمدة 30 دقيقة.</p>
+        <p>ندير إعلانات Meta إلى واتساب وإعلانات بحث Google لعلامات العافية والمكملات في الإمارات، ويُتمّ M2S البيع داخل المحادثة. الخطوة الأولى تدقيق مجاني لمدة 30 دقيقة.</p>
 {cta(lead_key)}
         </div>
         <!--related-->

@@ -1835,7 +1835,7 @@ for g in GUIDES:
       <div class="wrap grid">
         <div class="span-5 stack-4">
         <h2 id="related-h">Want this done for your brand?</h2>
-        <p>Nuevo Automations runs Meta and Google ads into WhatsApp for UAE wellness and supplement brands, and M2S closes the sale in the chat. The first step is a free 30-minute audit.</p>
+        <p>Nuevo Automations runs Meta ads into WhatsApp and Google search ads for UAE wellness and supplement brands, and M2S closes the sale in the chat. The first step is a free 30-minute audit.</p>
         <div class="btn-row">
           <a class="btn btn--primary js-lead" data-lead="guide-{g['slug']}" href="/book/">Book a free audit</a>
           <a class="btn btn--secondary" href="{WA}" target="_blank" rel="noopener">Ask on WhatsApp</a>
