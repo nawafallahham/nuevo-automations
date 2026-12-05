@@ -284,6 +284,17 @@
     window.fbq('init', window.nuevoPixelId, m);
   }
 
+  // UAE numbers only: +971 / 00971 / 971, or local 05x and 0x, or a bare 5x
+  // mobile. Returns the number as +971..., or null for anything else.
+  function uaePhone(p) {
+    var d = String(p).replace(/\D/g, '').replace(/^00/, '');
+    if (/^971[0]?\d{8,9}$/.test(d)) d = d.slice(3).replace(/^0/, '');
+    else if (/^0\d{8,9}$/.test(d) && !/^\+/.test(String(p).trim())) d = d.slice(1);
+    else if (/^5\d{8}$/.test(d) && !/^\+/.test(String(p).trim())) {}
+    else return null;
+    return /^(5\d{8}|[2-9]\d{7})$/.test(d) ? '+971' + d : null;
+  }
+
   // First step: name and WhatsApp number. Sends the one real Lead event to
   // Meta (pixel here, CAPI from /api/lead, same event id).
   function contact() {
@@ -303,11 +314,19 @@
       e.preventDefault();
       var n = form.elements.name.value.trim(), p = form.elements.phone.value.trim();
       var digits = p.replace(/\D/g, '');
-      var okP = digits.length >= 7 && digits.length <= 15;
+      var uae = uaePhone(p);
+      var okP = !!uae;
+      var err = panel.querySelector('.qualify__err');
       form.elements.name.setAttribute('aria-invalid', String(!n));
       form.elements.phone.setAttribute('aria-invalid', String(!okP));
-      panel.querySelector('.qualify__err').hidden = !!(n && okP);
+      // A number from outside the UAE gets no Lead event and no report, so
+      // Meta never counts it as a conversion and stops finding more like it.
+      err.textContent = n && digits.length >= 7 && !okP
+        ? 'Please use a UAE number (+971). We currently work with UAE brands only.'
+        : 'Please add your name and a WhatsApp number we can reach.';
+      err.hidden = !!(n && okP);
       if (!n || !okP) { (n ? form.elements.phone : form.elements.name).focus(); return; }
+      p = uae;
       if (!leadId) leadId = newLeadId();
       person.name = n.slice(0, 100);
       person.phone = p.slice(0, 24);
@@ -359,7 +378,7 @@
 
   var prior = readStore();
   if (prior && prior.id) leadId = prior.id;
-  if (prior) person = { name: prior.name || '', phone: prior.phone || '', company: prior.company || '' };
+  if (prior) person = { name: prior.name || '', phone: uaePhone(prior.phone || '') || '', company: prior.company || '' };
   if (leadId && person.phone) matchUser();
   if (prior && prior.ok && Array.isArray(prior.answers) && prior.answers.length === QUESTIONS.length) {
     answers = prior.answers;
